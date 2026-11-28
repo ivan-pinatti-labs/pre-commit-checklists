@@ -109,10 +109,10 @@ readonly COMMIT_TYPES="feat|fix|docs|style|refactor|perf|test|build|ci|chore|rev
 # fmt-merge-msg: one or more sources joined by ", ", "; " or " and ", each
 # either HEAD or a kind with its names ("branch 'a'", "branches 'a', 'b'
 # and 'c'"), each with its own optional " of <repository>" (a path may
-# hold spaces, but not the "; " that starts the next source), then an
-# optional " into <branch>".
+# hold spaces, and a semicolon followed by anything but a space, but not
+# the "; " that starts the next source), then an optional " into <branch>".
 readonly GIT_MERGE_NAME="'[^[:space:]]+'"
-readonly GIT_MERGE_SOURCE="(HEAD|(branch(es)?|remote-tracking branch(es)?|tags?|commits?) ${GIT_MERGE_NAME}((, | and )${GIT_MERGE_NAME})*)( of [^;]*[^;[:space:]])?"
+readonly GIT_MERGE_SOURCE="(HEAD|(branch(es)?|remote-tracking branch(es)?|tags?|commits?) ${GIT_MERGE_NAME}((, | and )${GIT_MERGE_NAME})*)( of ([^;]|;[^[:space:]])*[^;[:space:]])?"
 readonly GIT_MERGE_SUBJECT="^Merge (${GIT_MERGE_SOURCE}((, |; | and )${GIT_MERGE_SOURCE})*|[^ ]*[/:][^ ]*)( into [^ ]+)?$"
 readonly GIT_REVERT_SUBJECT='^(Revert|Reapply) "(.+)"$'
 # "<sha>." for a commit, "<sha>, reversing" (then a new line) for a merge.

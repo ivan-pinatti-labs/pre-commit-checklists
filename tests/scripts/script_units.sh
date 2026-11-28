@@ -352,7 +352,7 @@ for subject in "Merge branch 'main' into fix/x" "Merge remote-tracking branch 'o
   "Merge branches 'a', 'b' and 'c' into dev" "Merge branch 'fix/o'clock'" \
   "Merge branch 'topic', remote-tracking branch 'origin/other'" \
   "Merge HEAD, branch 'topic' of ../remote" "Merge branch 'a' of ../one; branch 'b' of ../two" \
-  "Merge branch 'topic' of /tmp/other repo into dev"; do
+  "Merge branch 'topic' of /tmp/other repo into dev" "Merge branch 'topic' of ../remote;backup"; do
   echo "${subject}" >"${MSG}"
   STUB_GIT_DIR="${MERGING}" run "${STUBS}" check-commit-msg.sh --ticket-prefixes PROJ "${MSG}"
   check "git's merge subject passes mid-merge, even with --ticket-prefixes: ${subject}" 0 out "Commit message is valid."
@@ -363,7 +363,8 @@ STUB_GIT_DIR="${SCRATCH}" run "${STUBS}" check-commit-msg.sh "${MSG}"
 check "a merge-like subject with no merge in progress fails" 1 out "does not follow Conventional Commits"
 
 for subject in "Merge stuff" "Merge branch arbitrary garbage" \
-  "Merge branch 'topic' arbitrary hand-written garbage" "Merge HEAD and some notes"; do
+  "Merge branch 'topic' arbitrary hand-written garbage" "Merge HEAD and some notes" \
+  "Merge branch 'a' of x; garbage"; do
   echo "${subject}" >"${MSG}"
   STUB_GIT_DIR="${MERGING}" run "${STUBS}" check-commit-msg.sh "${MSG}"
   check "a hand-typed merge-like subject fails even mid-merge: ${subject}" 1 out "does not follow Conventional Commits"
