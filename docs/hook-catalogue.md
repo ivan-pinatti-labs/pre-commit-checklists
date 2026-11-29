@@ -831,8 +831,10 @@ far).
    `.cross-review/<branch>/round-<n>-<reviewer>.md` in the main checkout
    (shared by every worktree of it), and printed. Through the review
    broker (`REVIEW_BROKER_SOCKET` set) the rounds stay in the checkout the
-   run starts from, since L2 mounts only that one, so a worktree's broker
-   rounds are kept apart from its host rounds and count against their own
+   run starts from, since L2 mounts only that one. Run from the main
+   checkout, both modes use the same folder and share rounds. Run from a
+   linked worktree with `REVIEW_DIR` unset, its broker rounds are kept
+   apart from its host rounds and count against their own
    `REVIEW_MAX_ROUNDS`.
 3. Answer every finding. Fix it and commit, or decline it with the reason
    in `.cross-review/<branch>/declined.md`. Later rounds are shown that
