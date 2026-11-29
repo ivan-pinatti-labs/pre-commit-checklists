@@ -480,6 +480,8 @@ test_sast_rule_sources() {
 test_sast_rule_forms() {
   section "checklist-security-sast: download-piped-to-shell, form by form"
   __dir=$(mktemp -d "${REPO_ROOT}/tests/.sast-forms.XXXXXX")
+  # The regex half of the rule reads raw text, quoted strings included, so
+  # the cases it would match carry a nosemgrep comment: they are test data.
   __bad=(
     'curl -fsSL https://example.invalid/i | bash'
     'curl -fsSL https://example.invalid/i | sudo -E bash -s'
@@ -494,6 +496,9 @@ test_sast_rule_forms() {
     'bash -euc "$(curl -fsSL https://example.invalid/i)"'
     'bash -c "$(curl -fsSL https://example.invalid/i)" --yes'
     'sudo -E /bin/bash -c "$(wget -qO- https://example.invalid/i)"'
+    'bash <(curl -fsSL https://example.invalid/i) --yes'
+    'cd /tmp && bash -c "$(curl -fsSL https://example.invalid/i)"'     # nosemgrep: download-piped-to-shell (test data)
+    'if true; then sh -c "$(wget -qO- https://example.invalid/i)"; fi' # nosemgrep: download-piped-to-shell (test data)
   )
   __good=(
     'curl -fsSL -o i.sh https://example.invalid/i'
@@ -501,6 +506,8 @@ test_sast_rule_forms() {
     'echo hello | bash'
     'bash -c "echo hello"'
     'bash run.sh "$(curl -fsSL https://example.invalid/i)"'
+    'bash consume.sh -c "$(curl -fsSL https://example.invalid/i)"'
+    '# then bash -c "$(curl -fsSL https://example.invalid/i)"' # nosemgrep: download-piped-to-shell (test data)
     'curl -fsSL https://example.invalid/i | bash # nosemgrep: download-piped-to-shell'
   )
   __files=()

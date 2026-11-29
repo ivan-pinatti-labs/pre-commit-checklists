@@ -12,12 +12,20 @@ rules:
       A download piped straight into a shell runs whatever the server sends,
       unverified. Download to a file, check its checksum or signature, then
       run it.
-    # $SH is the shell, bare or by path (bash, sh, dash, ksh, zsh, /bin/sh,
-    # /usr/bin/bash). Two kinds of form. Piped in, directly or through sudo
-    # or env, or fed through process substitution. Or run through command
-    # substitution after a -c flag ($C, which also matches combined flags
-    # such as -euc), so a download passed as a script's argument is left
-    # alone.
+    # Two kinds of form. The first is parsed: a download piped into a shell,
+    # directly or through sudo or env, or fed to one through process
+    # substitution, with any arguments after it. $SH is the shell, bare or
+    # by path (bash, sh, dash, ksh, zsh, /bin/sh, /usr/bin/bash).
+    #
+    # The second, `bash -c "$(curl ...)"`, is a regex, because what makes it
+    # dangerous is where -c sits: only options may come between the shell
+    # and a flag containing c (so -euc counts), since in
+    # `bash run.sh -c "$(curl ...)"` the -c belongs to run.sh and the
+    # download is only its argument. A Semgrep pattern cannot say "nothing
+    # but options here". The command has to start a line or follow ; & | (
+    # then do or else, and a match on a comment line is dropped. Being a
+    # regex, it also matches inside a quoted string, which a nosemgrep
+    # comment answers where that is intended.
     pattern-either:
       - patterns:
           - pattern-either:
@@ -27,20 +35,12 @@ rules:
               - pattern: wget ... | sudo ... $SH ...
               - pattern: curl ... | env ... $SH ...
               - pattern: wget ... | env ... $SH ...
-              - pattern: $SH ... <(curl ...)
-              - pattern: $SH ... <(wget ...)
+              - pattern: $SH ... <(curl ...) ...
+              - pattern: $SH ... <(wget ...) ...
           - metavariable-regex:
               metavariable: $SH
               regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
       - patterns:
-          - pattern-either:
-              - pattern: $SH ... $C "$(curl ...)" ...
-              - pattern: $SH ... $C "$(wget ...)" ...
-              - pattern: sudo ... $SH ... $C "$(curl ...)" ...
-              - pattern: sudo ... $SH ... $C "$(wget ...)" ...
-          - metavariable-regex:
-              metavariable: $SH
-              regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
-          - metavariable-regex:
-              metavariable: $C
-              regex: ^-[A-Za-z]*c[A-Za-z]*$
+          # yamllint disable-line rule:line-length
+          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+-\S+)*\s+)?(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+-[A-Za-z]+)*\s+-[A-Za-z]*c[A-Za-z]*\s+["']?\$\((curl|wget)\b
+          - pattern-not-regex: (?m)^\s*#.*$
