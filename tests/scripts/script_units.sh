@@ -643,9 +643,10 @@ echo "=== cross-review.sh ==="
 #   CR_TOP       `rev-parse --show-toplevel`; empty, not a repository
 #   CR_MAIN      the first `worktree list` entry (default CR_TOP)
 #   CR_BRANCH    `rev-parse --abbrev-ref HEAD` (default feat/topic)
-#   CR_FETCH=fail, CR_BASE=none, CR_DIRTY=1, CR_DIFF=none, CR_CODEX_CONFIG=1
-#                a failed fetch, a missing base, a dirty tree, no change,
-#                and a tracked .codex/config.toml
+#   CR_FETCH=fail, CR_BASE=none, CR_DIRTY=1, CR_STATUS_FAILS=1,
+#   CR_DIFF=none, CR_CODEX_CONFIG=1
+#                a failed fetch, a missing base, a dirty tree, a failing
+#                status, no change, and a tracked .codex/config.toml
 # The reviewer stubs save their standard input to CR_STDIN and answer with
 # CR_ANSWER, or exit CR_EXIT; codex answers `mcp list --json` with CR_MCP
 # and exits CR_MCP_EXIT there.
@@ -666,7 +667,10 @@ rev-parse)
 worktree) printf 'worktree %s\nHEAD 0123abc\n' "${CR_MAIN:-${CR_TOP}}" ;;
 remote) echo origin ;;
 fetch) [[ "${CR_FETCH:-}" != fail ]] ;;
-status) [[ "${CR_DIRTY:-0}" != 1 ]] || echo " M file.txt" ;;
+status)
+    [[ "${CR_STATUS_FAILS:-0}" != 1 ]] || exit 128
+    [[ "${CR_DIRTY:-0}" != 1 ]] || echo " M file.txt"
+    ;;
 diff)
   for a in "$@"; do
     if [[ "${a}" = --quiet ]]; then
@@ -746,10 +750,10 @@ REVIEW_BROKER_SOCKET="${SCRATCH}/absent.sock" run "${CR_DIR}" cross-review.sh
 check "a broker with no socket" 1 err "no review broker at ${SCRATCH}/absent.sock"
 
 CODEX=no-such-codex run "${CR_DIR}" cross-review.sh
-check "a reviewer CLI that does not run" 1 err "'no-such-codex --version' failed; set CODEX"
+check "a reviewer CLI that does not run" 1 err "the codex command failed '--version'; set CODEX"
 
 CR_MCP_EXIT=1 run "${CR_DIR}" cross-review.sh
-check "a failing MCP listing" 1 err "'codex mcp list --json' failed"
+check "a failing MCP listing" 1 err "the codex command failed 'mcp list --json'"
 
 CR_MCP='[{"name": "a", "transport": {}}]' run "${CR_DIR}" cross-review.sh
 check "an MCP listing it cannot read" 1 err "could not read the MCP server names"
@@ -764,6 +768,10 @@ check "a base that cannot be fetched, and is not there" 1 \
 
 CR_DIRTY=1 run "${CR_DIR}" cross-review.sh
 check "uncommitted changes" 1 err "uncommitted changes: commit (or set aside) everything first"
+
+CR_STATUS_FAILS=1 run "${CR_DIR}" cross-review.sh
+check "a failing status is not a clean tree" 1 \
+  err "git status failed, so the tree cannot be checked for uncommitted changes"
 
 CR_DIFF=none run "${CR_DIR}" cross-review.sh
 check "no changes" 1 err "no changes between origin/main and feat/topic"

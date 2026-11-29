@@ -829,7 +829,11 @@ far).
    and refuses to run on `main`, `master` or a detached HEAD.
 2. Run `make cross-review`. Each run is one round, saved as
    `.cross-review/<branch>/round-<n>-<reviewer>.md` in the main checkout
-   (shared by every worktree of it), and printed.
+   (shared by every worktree of it), and printed. Through the review
+   broker (`REVIEW_BROKER_SOCKET` set) the rounds stay in the checkout the
+   run starts from, since L2 mounts only that one, so a worktree's broker
+   rounds are kept apart from its host rounds and count against their own
+   `REVIEW_MAX_ROUNDS`.
 3. Answer every finding. Fix it and commit, or decline it with the reason
    in `.cross-review/<branch>/declined.md`. Later rounds are shown that
    file, reasons included, so an answered finding is not raised forever.

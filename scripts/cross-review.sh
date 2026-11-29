@@ -147,9 +147,11 @@ if [[ -n "${broker}" ]]; then
   [[ -S "${broker}" ]] ||
     die "no review broker at ${broker}; on the host: host/workbench review-login (once)"
 else
+  # Messages here name the setting, never its value, which may hold a
+  # credential (an env wrapper, say).
   # shellcheck disable=SC2086 # the command may carry a wrapper and its arguments
   ${reviewer_cmd} --version >/dev/null 2>&1 ||
-    die "'${reviewer_cmd} --version' failed; set ${reviewer_var} to a command that runs here"
+    die "the ${reviewer} command failed '--version'; set ${reviewer_var} to a command that runs here"
 fi
 
 mcp_off=()
@@ -160,10 +162,10 @@ if [[ "${reviewer}" == codex && -z "${broker}" ]]; then
   # name that cannot be written as a -c key path cannot be switched off.
   # shellcheck disable=SC2086 # the command may carry a wrapper
   mcp_list="$(${codex_cmd} mcp list --json 2>/dev/null)" ||
-    die "'${codex_cmd} mcp list --json' failed, so its MCP servers cannot be switched off"
+    die "the codex command failed 'mcp list --json', so its MCP servers cannot be switched off"
   mcp_names="$(printf '%s\n' "${mcp_list}" | sed -n 's/^    "name": "\(.*\)",$/\1/p')"
   [[ "$(printf '%s\n' "${mcp_list}" | grep -c '"transport"')" -eq "$(printf '%s' "${mcp_names}" | grep -c '')" ]] ||
-    die "could not read the MCP server names from '${codex_cmd} mcp list --json'"
+    die "could not read the MCP server names from the codex command's 'mcp list --json'"
   for name in ${mcp_names}; do
     [[ "${name}" =~ ^[A-Za-z0-9_-]+$ ]] ||
       die "MCP server '${name}' cannot be switched off for the review; rename it"
@@ -190,7 +192,10 @@ review_diff() {
 # Whatever status.showUntrackedFiles or the submodule ignore settings say:
 # an untracked file, or a change inside a submodule, that the reviewer can
 # read would not be in the pull request.
-if [[ -n "$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ]]; then
+# A failing status is not taken for a clean tree.
+changes="$(git status --porcelain --untracked-files=all --ignore-submodules=none)" ||
+  die "git status failed, so the tree cannot be checked for uncommitted changes"
+if [[ -n "${changes}" ]]; then
   die "uncommitted changes: commit (or set aside) everything first"
 fi
 if review_diff --quiet; then

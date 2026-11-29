@@ -209,7 +209,7 @@ mcp_two="$(printf '[\n%s,\n%s\n]' "$(mcp_entry probe)" "$(mcp_entry other-one)")
 STUB_MCP="$(printf '[\n%s\n]' "$(mcp_entry dotted.name)")" run "${script}"
 check "an MCP server it cannot switch off stops it" 1 err "MCP server 'dotted.name' cannot be switched off for the review; rename it"
 STUB_MCP_EXIT=1 run "${script}"
-check "so does a failing MCP listing" 1 err "'codex mcp list --json' failed, so its MCP servers cannot be switched off"
+check "so does a failing MCP listing" 1 err "the codex command failed 'mcp list --json', so its MCP servers cannot be switched off"
 STUB_MCP='[{"name": "a", "transport": {}}]' run "${script}"
 check "and one it cannot read" 1 err "could not read the MCP server names"
 
@@ -247,7 +247,7 @@ check "only codex or claude" 1 err "REVIEWER must be codex or claude, not 'gemin
 REVIEW_MAX_ROUNDS=0 run "${script}"
 check "a positive round limit" 1 err "REVIEW_MAX_ROUNDS must be a positive integer, not '0'"
 CODEX=no-such-codex run "${script}"
-check "a reviewer CLI that runs" 1 err "'no-such-codex --version' failed; set CODEX to a command that runs here"
+check "a reviewer CLI that runs" 1 err "the codex command failed '--version'; set CODEX to a command that runs here"
 REVIEW_BASE=nowhere run "${script}"
 check "a base that exists" 1 err "base 'nowhere' not found"
 assert "no round recorded by a refusal" test ! -e "${records}"
@@ -336,7 +336,8 @@ REVIEW_DIR="${__scratch}/elsewhere" STUB_ANSWER="VERDICT: CLEAN" run "${script}"
 check "unless REVIEW_DIR says otherwise" 0 err "saved to ${__scratch}/elsewhere/feat/side/round-1-codex.md"
 caller="${work}/.claude/worktrees/side/sub"
 mkdir -p "${caller}"
-(cd "${caller}" && REVIEW_DIR=rel STUB_ANSWER="VERDICT: CLEAN" run "${script}" && cp "${__scratch}/err" "${__scratch}/err.rel")
+(cd "${caller}" && REVIEW_DIR=rel STUB_ANSWER="VERDICT: CLEAN" run "${script}" && cp "${__scratch}/err" "${__scratch}/err.rel" && echo "${__status}" >"${__scratch}/status")
+__status="$(cat "${__scratch}/status")"
 check "a relative REVIEW_DIR is the caller's" 0 "${__scratch}/err.rel" "saved to ${caller}/rel/feat/side/round-1-codex.md"
 
 rm -rf "${caller}"
