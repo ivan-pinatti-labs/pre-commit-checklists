@@ -63,7 +63,7 @@ PC=$(resolve_pre_commit)
 # file-based selector (i.e. not always_run / not commit-msg-stage-only).
 # Kept in sync by hand with .pre-commit-config.yaml; if you add a checklist
 # to that file, add its id here too so Phase 2 covers it.
-DOGFOOD_WIRED="checklist-basic checklist-spell checklist-json checklist-markdown checklist-toml checklist-xml checklist-yaml checklist-security-credentials checklist-dev-dotenv checklist-dev-editorconfig checklist-dev-shell checklist-dev-python checklist-dev-terraform checklist-dev-tofu checklist-dev-javascript checklist-dev-typescript checklist-dev-docker checklist-dev-make checklist-dev-cpp"
+DOGFOOD_WIRED="checklist-basic checklist-spell checklist-json checklist-markdown checklist-toml checklist-xml checklist-yaml checklist-security-credentials checklist-security-sast checklist-dev-dotenv checklist-dev-editorconfig checklist-dev-shell checklist-dev-python checklist-dev-terraform checklist-dev-tofu checklist-dev-javascript checklist-dev-typescript checklist-dev-docker checklist-dev-make checklist-dev-cpp"
 
 is_dogfood_wired() {
   case " ${DOGFOOD_WIRED} " in
@@ -416,7 +416,61 @@ test_cpp_c_headers_interrupted() {
   rm -rf "${__sandbox}"
 }
 
-for id in checklist-basic checklist-spell checklist-markdown checklist-json checklist-toml checklist-xml checklist-yaml checklist-security-credentials checklist-dev-dotenv checklist-dev-editorconfig checklist-dev-shell checklist-dev-python checklist-dev-terraform checklist-dev-tofu checklist-dev-javascript checklist-dev-typescript checklist-dev-docker checklist-dev-make checklist-dev-cpp; do
+# checklist-security-sast takes its rules from the consumer: every .yml,
+# .yaml and .json file in .semgrep/, or the registry pack p/default when that
+# folder does not exist. Each case runs the real checklist through the real
+# pre-commit in a scratch repository, since the rule folder is read from the
+# repository root and this one has its own. The wrapper prints the --config
+# arguments it hands semgrep, so the fallback is checked from that line
+# without fetching anything; the suite runs this phase with no network.
+test_sast_rule_sources() {
+  section "checklist-security-sast: where the rules come from"
+  __scratch=$(mktemp -d /tmp/pcc-sast.XXXXXX)
+  __cfg="${REPO_ROOT}/checklists/checklist-security-sast.yaml"
+  git init -q "${__scratch}"
+  cp tests/fixtures/checklist-security-sast/should-fail/fetch.sh "${__scratch}/fetch.sh"
+
+  set +o errexit
+  __out=$(cd "${__scratch}" && "${PC}" run --config "${__cfg}" --files fetch.sh --verbose 2>&1)
+  set -o errexit
+  if printf '%s' "${__out}" | grep -qx 'semgrep rules: --config p/default'; then
+    pass "sast/no .semgrep: falls back to the registry pack p/default"
+  else
+    fail "sast/no .semgrep: expected 'semgrep rules: --config p/default'" "${__out}"
+  fi
+
+  # A rule as JSON, beside an empty YAML rule file: the JSON
+  # one has to be loaded for the finding to fail the hook, which is the
+  # case semgrep itself misses when handed the folder.
+  mkdir "${__scratch}/.semgrep"
+  printf '%s\n' '{"rules": [{"id": "download-piped-to-shell", "languages": ["bash"], "severity": "ERROR", "message": "download piped to a shell", "pattern": "curl ... | bash ..."}]}' >"${__scratch}/.semgrep/shell.json"
+  printf 'rules: []\n' >"${__scratch}/.semgrep/empty.yaml"
+  set +o errexit
+  __out=$(cd "${__scratch}" && "${PC}" run --config "${__cfg}" --files fetch.sh --verbose 2>&1)
+  __exit=$?
+  set -o errexit
+  if [[ "${__exit}" -ne 0 ]] && printf '%s' "${__out}" | grep -qx 'semgrep rules: --config .semgrep/empty.yaml --config .semgrep/shell.json' &&
+    printf '%s' "${__out}" | grep -q download-piped-to-shell; then
+    pass "sast/.semgrep: every rule file is passed, and a .json rule fails the hook"
+  else
+    fail "sast/.semgrep: expected both files as --config and a download-piped-to-shell finding (exit ${__exit})" "${__out}"
+  fi
+
+  rm -f "${__scratch}"/.semgrep/*
+  printf 'notes\n' >"${__scratch}/.semgrep/README.md"
+  set +o errexit
+  __out=$(cd "${__scratch}" && "${PC}" run --config "${__cfg}" --files fetch.sh --verbose 2>&1)
+  __exit=$?
+  set -o errexit
+  if [[ "${__exit}" -ne 0 ]] && printf '%s' "${__out}" | grep -q 'holds no .yml, .yaml or .json'; then
+    pass "sast/.semgrep without rule files: fails and says why"
+  else
+    fail "sast/.semgrep without rule files: expected a failure naming the missing rule files (exit ${__exit})" "${__out}"
+  fi
+  rm -rf "${__scratch}"
+}
+
+for id in checklist-basic checklist-spell checklist-markdown checklist-json checklist-toml checklist-xml checklist-yaml checklist-security-credentials checklist-security-sast checklist-dev-dotenv checklist-dev-editorconfig checklist-dev-shell checklist-dev-python checklist-dev-terraform checklist-dev-tofu checklist-dev-javascript checklist-dev-typescript checklist-dev-docker checklist-dev-make checklist-dev-cpp; do
   test_checklist "${id}"
 done
 
@@ -431,6 +485,8 @@ test_cpp_check_level
 test_cpp_c_headers
 
 test_cpp_c_headers_interrupted
+
+test_sast_rule_sources
 
 test_protected_branches
 

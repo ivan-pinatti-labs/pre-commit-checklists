@@ -36,6 +36,7 @@ for common cases and a handful of languages.
 - pre-commit
 - Bash, for the dispatcher and validation scripts under `scripts/`
 - detect-secrets, for the credentials checklist
+- Semgrep, for the static analysis checklist
 - GNU Make
 
 ## License

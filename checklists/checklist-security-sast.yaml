@@ -1,0 +1,66 @@
+---
+# Static analysis (SAST) with Semgrep. See docs/hook-catalogue.md
+# ("Static analysis (Semgrep)") before adopting.
+#
+# The engine comes from semgrep/pre-commit, Semgrep's own pre-commit
+# repository, tagged once per release. Its setup.py installs the matching
+# semgrep wheel from PyPI, which carries a PyPI provenance attestation, so
+# the consumer needs nothing on PATH. The engine is LGPL-2.1.
+#
+# The rules are the part with a catch. Semgrep's own rules
+# (semgrep/semgrep-rules, and the registry packs built from them) are under
+# the Semgrep Rules License v1.0, which allows use for your own internal
+# business purposes but not redistribution. So this repository ships none
+# of them, and the checklist reads the rules from the consumer instead:
+#
+#   - With a .semgrep/ folder at the repo root, every .yml, .yaml and .json
+#     file directly inside it is passed as its own --config. Each file is
+#     listed rather than passing the folder, because semgrep 1.187.0 given a
+#     folder holding only .json files reports "No config given". A private
+#     repository can vendor a snapshot of the registry packs there (keeping
+#     their notices), which pins the rules and works offline. JSON parses
+#     several times faster than the YAML the registry serves: measured on a
+#     430 rule snapshot, 1.0 s against 3.6 s for a three file commit.
+#   - With no .semgrep/ folder, it falls back to the registry pack
+#     p/default, fetched from semgrep.dev on every run. That needs the
+#     network, and the rules change without a version pin.
+#
+# The wrapper prints the --config arguments it passes, so a run says which
+# rules it used, and tests/scripts/check_hooks.sh asserts them offline.
+#
+# --error makes a finding fail the hook (semgrep exits 0 on findings
+# without it). --metrics=off and --disable-version-check keep a commit from
+# reporting to semgrep.dev; the registry fallback still fetches its pack.
+# --skip-unknown-extensions skips files no rule language parses, so the
+# hook needs no selector. args: [] replaces the manifest's own args, which
+# repeat flags the entry already passes.
+#
+# args: on checklist-security-sast cannot reach semgrep (see
+# docs/overrides.md), so the escape hatches are semgrep's own: a
+# `nosemgrep: <rule-id>` comment on the line, and a .semgrepignore at the
+# repo root for paths.
+repos:
+  - repo: https://github.com/semgrep/pre-commit
+    rev: v1.187.0
+    hooks:
+      - id: semgrep
+        args: []
+        entry: >-
+          bash -c '
+          configs=();
+          if [ -d .semgrep ]; then
+          for f in .semgrep/*.yml .semgrep/*.yaml .semgrep/*.json; do
+          [ -f "$f" ] && configs+=(--config "$f");
+          done;
+          if [ "${#configs[@]}" -eq 0 ]; then
+          echo "semgrep: .semgrep/ exists but holds no .yml, .yaml or .json
+          rule file. See docs/hook-catalogue.md (Static analysis)." >&2;
+          exit 1;
+          fi;
+          else
+          configs=(--config p/default);
+          fi;
+          echo "semgrep rules: ${configs[*]}";
+          exec semgrep scan --error --metrics=off --disable-version-check
+          --quiet --skip-unknown-extensions "${configs[@]}" "$@"
+          ' --

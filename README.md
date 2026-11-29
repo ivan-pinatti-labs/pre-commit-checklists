@@ -120,6 +120,7 @@ before writing your own.
 | `checklist-toml` | check-toml | `types: [toml]` | none |
 | `checklist-xml` | check-xml | `types: [xml]` | none |
 | `checklist-security-credentials` | detect-private-key, detect-secrets | all files (no selector needed) | `.secrets.baseline` at repo root, `scripts/install.sh` generates one |
+| `checklist-security-sast` | semgrep (`--error`, `--metrics=off`), rules from every `.yml`, `.yaml` and `.json` file in `.semgrep/`, or the registry pack `p/default` when that folder does not exist | all files semgrep has a language for (`--skip-unknown-extensions`, no selector needed) | Python (semgrep installs from its own pre-commit repository); network for the `p/default` fallback; see [Static analysis (Semgrep)](docs/hook-catalogue.md#static-analysis-semgrep) before adopting |
 | `checklist-git-valid-branches` | `scripts/check-branch-name.sh` | not file-based: `pass_filenames: false`, `always_run: true` | none |
 | `checklist-git-commit-msg` | `scripts/check-commit-msg.sh` | `stages: [commit-msg]`, no `files:` filter (see [docs/hook-catalogue.md](docs/hook-catalogue.md#git-messages-and-branches)) | `default_install_hook_types` must include `commit-msg` |
 | `checklist-git-protected-branches` | no-commit-to-branch, pattern `(?i)(develop\|staging\|main\|master)` | not file-based: `pass_filenames: false`, `always_run: true` | none |

@@ -97,6 +97,15 @@ repos:
         require_serial: true
         verbose: true
 
+      - id: checklist-security-sast
+        name: Security Checklist - Static Analysis
+        language: script
+        entry: ./scripts/run-checklist.sh
+        args: [checklist-security-sast]
+        stages: [pre-commit]
+        require_serial: true
+        verbose: true
+
       - id: checklist-git-valid-branches
         name: Git - Valid Branch Name Checklist
         language: script

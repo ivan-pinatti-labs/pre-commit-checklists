@@ -29,6 +29,7 @@ build your own selection from scratch.
 | `checklist-toml` | check-toml | `types: [toml]` | none |
 | `checklist-xml` | check-xml | `types: [xml]` | none |
 | `checklist-security-credentials` | detect-private-key, detect-secrets | all files (no selector needed) | `.secrets.baseline` at repo root, `scripts/install.sh` generates one |
+| `checklist-security-sast` | semgrep (`--error`, `--metrics=off`), rules from every `.yml`, `.yaml` and `.json` file in `.semgrep/`, or the registry pack `p/default` when that folder does not exist | all files semgrep has a language for (`--skip-unknown-extensions`, no selector needed) | Python (semgrep installs from its own pre-commit repository); network for the `p/default` fallback; see [Static analysis (Semgrep)](#static-analysis-semgrep) before adopting |
 | `checklist-git-valid-branches` | `scripts/check-branch-name.sh` | not file-based: `pass_filenames: false`, `always_run: true` | none |
 | `checklist-git-commit-msg` | `scripts/check-commit-msg.sh` | `stages: [commit-msg]`, no `files:` filter (see [Git messages and branches](#git-messages-and-branches)) | `default_install_hook_types` must include `commit-msg` |
 | `checklist-git-protected-branches` | no-commit-to-branch, pattern `(?i)(develop\|staging\|main\|master)` | not file-based: `pass_filenames: false`, `always_run: true` | none |
@@ -625,6 +626,77 @@ Objective-C, proto and textproto as well as C and C++. Left that way it would
 reformat the JSON `checklist-json` formats with Prettier and the JavaScript
 `checklist-dev-javascript` formats with Biome, and each would rewrite the
 other's output on every run. The checklist sets `types_or: [c, c++]` on it.
+
+## Static analysis (Semgrep)
+
+`checklist-security-sast` runs [Semgrep](https://semgrep.dev) over the files
+in the commit and fails on any finding. The engine is Semgrep Community
+Edition (LGPL-2.1), installed from
+[semgrep/pre-commit](https://github.com/semgrep/pre-commit), Semgrep's own
+pre-commit repository, which installs the matching wheel from PyPI. That
+wheel carries a PyPI provenance attestation.
+[`checklists/checklist-security-sast.yaml`](../checklists/checklist-security-sast.yaml)
+holds the reasoning behind each flag.
+
+### Where the rules come from
+
+Semgrep's own rules, in
+[semgrep/semgrep-rules](https://github.com/semgrep/semgrep-rules) and the
+registry packs built from them, are under the
+[Semgrep Rules License v1.0](https://semgrep.dev/legal/rules-license). It
+allows use "for your own internal business purposes" and does not allow
+distributing the rules. This repository is public, so it ships none of them,
+and the checklist reads the rules from your repository instead:
+
+- **A `.semgrep/` folder at the repo root**: every `.yml`, `.yaml` and
+  `.json` file directly inside it is passed to semgrep as its own `--config`.
+  Subfolders are not read. A folder holding none of those files fails the
+  hook rather than passing with no rules.
+- **No `.semgrep/` folder**: the registry pack `p/default` is fetched from
+  semgrep.dev on every run. That needs the network, and the rules change
+  whenever Semgrep updates the pack, with no version to pin.
+
+Every run prints the line `semgrep rules:` followed by the `--config`
+arguments it passed, so you can see which rules ran.
+
+### Vendoring a snapshot of the registry rules
+
+A private repository can keep a copy of the registry packs it wants in
+`.semgrep/`. That is the license's internal use: keep the licensor's notices
+in the copy, and mark it as modified if you change it. A public repository
+cannot do this, since committing the rules there distributes them. A
+snapshot pins the rules, so a run is reproducible and works offline.
+
+Three things make a snapshot fast:
+
+- **Store it as JSON.** The registry serves YAML, and semgrep parses JSON
+  several times faster. Measured with semgrep 1.187.0 on a three file commit
+  against a 430 rule snapshot: 1.0 s as JSON, 3.6 s as YAML.
+- **Keep only your languages.** The `p/default` pack alone is over a
+  thousand rules across every language semgrep supports. Dropping the rules
+  whose `languages` you have no files in cut that snapshot to 430 rules
+  without changing a single finding.
+- **Refresh it on purpose.** Registry packs have no versions, so no
+  dependency bot can update a snapshot. Fetch the packs again, filter and
+  convert them with a small script of your own, and review the diff.
+
+### Silencing a finding
+
+`args:` on `checklist-security-sast` cannot reach semgrep (see
+[`docs/overrides.md`](overrides.md)), so the escape hatches are semgrep's
+own:
+
+- A `nosemgrep: <rule-id>` comment on the line silences that rule there.
+  Give the reason in the same comment.
+- A `.semgrepignore` at the repo root keeps paths out, in `.gitignore`
+  syntax. Vendored and generated code belongs there.
+
+### This repository's own rules
+
+[`.semgrep/shell.yaml`](../.semgrep/shell.yaml) holds a rule written here,
+under this repository's license: a download piped straight into a shell. It
+is what the dogfood hook and the fixture tests run, so the test suite needs
+no network for its findings.
 
 ## Zizmor: offline by default
 

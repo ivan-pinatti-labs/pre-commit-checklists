@@ -1,0 +1,21 @@
+---
+# This repository's own Semgrep rules, written here and under its license
+# (LICENSE.md). checklist-security-sast reads every rule file in .semgrep/,
+# so these are what the dogfood hook and the fixture tests run. Semgrep's
+# registry rules are not copied here: their license does not allow
+# redistribution (see docs/hook-catalogue.md, "Static analysis (Semgrep)").
+rules:
+  - id: download-piped-to-shell
+    languages: [bash]
+    severity: ERROR
+    message: >-
+      A download piped straight into a shell runs whatever the server sends,
+      unverified. Download to a file, check its checksum or signature, then
+      run it.
+    patterns:
+      - pattern-either:
+          - pattern: curl ... | $SH ...
+          - pattern: wget ... | $SH ...
+      - metavariable-regex:
+          metavariable: $SH
+          regex: ^(ba|da|z)?sh$

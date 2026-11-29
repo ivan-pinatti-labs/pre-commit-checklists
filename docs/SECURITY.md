@@ -12,6 +12,7 @@ Please report through the GitHub Report Security Issues page:
 | `.devcontainer/l2/Dockerfile` | hadolint | `checklist-dev-docker`, every commit |
 | `.github/workflows/*` | actionlint, zizmor | `checklist-github-actions`, every commit |
 | Everything | detect-secrets | `checklist-security-credentials`, every commit |
+| Shell scripts | Semgrep, with this repository's own rules in `.semgrep/` | `checklist-security-sast`, every commit |
 | Everything SonarQube Cloud has an analyzer for: shell, Python, the `Dockerfile`, YAML, `.github/workflows/*`, secrets | SonarQube Cloud, Sonar way quality gate, plus 100% coverage of every shell script the Makefile discovers and of `tools/` | `sonarqube.yml`, every pull request targeting `main` from a branch of this repository and every push to `main` |
 
 Two layers, deliberately. The pre-commit hooks fail before anything is
