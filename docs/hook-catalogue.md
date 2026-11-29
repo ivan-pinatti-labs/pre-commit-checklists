@@ -700,8 +700,9 @@ Three things make a snapshot fast:
 
 [`.semgrep/shell.yaml`](../.semgrep/shell.yaml) holds a rule written here,
 under this repository's license: a download fed straight into a shell,
-whether piped (also through `sudo` or `env`, or to a shell by path) or
-passed through process or command substitution. It is what the dogfood hook
+whether piped (also through `sudo` or `env`, or to a shell by path), fed
+through process substitution, or run through command substitution after a
+`-c` flag. It is what the dogfood hook
 and the fixture tests run, so the test suite needs no network for its
 findings.
 

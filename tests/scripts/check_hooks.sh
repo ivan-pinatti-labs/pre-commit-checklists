@@ -490,11 +490,17 @@ test_sast_rule_forms() {
     'bash <(curl -fsSL https://example.invalid/i)'
     'bash -c "$(curl -fsSL https://example.invalid/i)"'
     'sh -c "$(wget -qO- https://example.invalid/i)"'
+    'bash -eu -c "$(curl -fsSL https://example.invalid/i)"'
+    'bash -euc "$(curl -fsSL https://example.invalid/i)"'
+    'bash -c "$(curl -fsSL https://example.invalid/i)" --yes'
+    'sudo -E /bin/bash -c "$(wget -qO- https://example.invalid/i)"'
   )
   __good=(
     'curl -fsSL -o i.sh https://example.invalid/i'
     'curl -fsSL https://example.invalid/i | jq .'
     'echo hello | bash'
+    'bash -c "echo hello"'
+    'bash run.sh "$(curl -fsSL https://example.invalid/i)"'
     'curl -fsSL https://example.invalid/i | bash # nosemgrep: download-piped-to-shell'
   )
   __files=()
