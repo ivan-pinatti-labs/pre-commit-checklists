@@ -828,16 +828,17 @@ far).
    (default `origin/main`, fetched first) and `HEAD`, nothing uncommitted,
    and refuses to run on `main`, `master` or a detached HEAD.
 2. Run `make cross-review`. Each run is one round, saved as
-   `.cross-review/<branch>/round-<n>-<reviewer>.md` in the main checkout
-   (shared by every worktree of it), and printed. Through the review
-   broker (`REVIEW_BROKER_SOCKET` set) the rounds stay in the checkout the
-   run starts from, since L2 mounts only that one. Run from the main
-   checkout, both modes use the same folder and share rounds. Run from a
-   linked worktree with `REVIEW_DIR` unset, its broker rounds are kept
-   apart from its host rounds and count against their own
-   `REVIEW_MAX_ROUNDS`.
+   `<branch>/round-<n>-<reviewer>.md` under `REVIEW_DIR`, and printed.
+   With `REVIEW_DIR` set, every run uses that folder. With it unset, the
+   folder is `.cross-review` in the main checkout, shared by every
+   worktree of it; through the review broker (`REVIEW_BROKER_SOCKET` set)
+   it is `.cross-review` in the checkout the run starts from instead,
+   since L2 mounts only that one. So from a linked worktree with
+   `REVIEW_DIR` unset, broker rounds are kept apart from host rounds and
+   count against their own `REVIEW_MAX_ROUNDS`; from the main checkout
+   both share one folder.
 3. Answer every finding. Fix it and commit, or decline it with the reason
-   in `.cross-review/<branch>/declined.md`. Later rounds are shown that
+   in `<branch>/declined.md` in that folder. Later rounds are shown that
    file, reasons included, so an answered finding is not raised forever.
 4. Run it again, until a round ends `VERDICT: CLEAN`. After
    `REVIEW_MAX_ROUNDS` rounds (default 3), clean or not, it stops, and
