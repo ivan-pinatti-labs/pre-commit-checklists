@@ -12,10 +12,21 @@ rules:
       A download piped straight into a shell runs whatever the server sends,
       unverified. Download to a file, check its checksum or signature, then
       run it.
+    # $SH is the shell, bare or by path (bash, sh, dash, ksh, zsh, /bin/sh,
+    # /usr/bin/bash). The forms: piped in, directly or through sudo or env,
+    # and fed through process or command substitution.
     patterns:
       - pattern-either:
           - pattern: curl ... | $SH ...
           - pattern: wget ... | $SH ...
+          - pattern: curl ... | sudo ... $SH ...
+          - pattern: wget ... | sudo ... $SH ...
+          - pattern: curl ... | env ... $SH ...
+          - pattern: wget ... | env ... $SH ...
+          - pattern: $SH ... <(curl ...)
+          - pattern: $SH ... <(wget ...)
+          - pattern: $SH -c "$(curl ...)"
+          - pattern: $SH -c "$(wget ...)"
       - metavariable-regex:
           metavariable: $SH
-          regex: ^(ba|da|z)?sh$
+          regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$

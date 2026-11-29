@@ -25,8 +25,10 @@
 #     p/default, fetched from semgrep.dev on every run. That needs the
 #     network, and the rules change without a version pin.
 #
-# The wrapper prints the --config arguments it passes, so a run says which
-# rules it used, and tests/scripts/check_hooks.sh asserts them offline.
+# The wrapper prints the --config arguments it passes, and verbose: true
+# shows that line on a passing run too, so a run always says which rules it
+# used (a deleted .semgrep/ would otherwise switch to p/default unnoticed).
+# tests/scripts/check_hooks.sh asserts the line for each rule source.
 #
 # --error makes a finding fail the hook (semgrep exits 0 on findings
 # without it). --metrics=off and --disable-version-check keep a commit from
@@ -36,15 +38,19 @@
 # repeat flags the entry already passes.
 #
 # args: on checklist-security-sast cannot reach semgrep (see
-# docs/overrides.md), so the escape hatches are semgrep's own: a
-# `nosemgrep: <rule-id>` comment on the line, and a .semgrepignore at the
-# repo root for paths.
+# docs/overrides.md). A finding is silenced on its line with a
+# `nosemgrep: <rule-id>` comment, and a path is kept out with exclude: on the
+# checklist-security-sast id in the consumer's own config. A .semgrepignore
+# does not help: semgrep 1.187.0 applies it only to the files it finds
+# itself, never to files named on its command line, which is how pre-commit
+# always calls it.
 repos:
   - repo: https://github.com/semgrep/pre-commit
     rev: v1.187.0
     hooks:
       - id: semgrep
         args: []
+        verbose: true
         entry: >-
           bash -c '
           configs=();

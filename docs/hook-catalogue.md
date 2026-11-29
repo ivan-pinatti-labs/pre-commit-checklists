@@ -657,7 +657,7 @@ and the checklist reads the rules from your repository instead:
   whenever Semgrep updates the pack, with no version to pin.
 
 Every run prints the line `semgrep rules:` followed by the `--config`
-arguments it passed, so you can see which rules ran.
+arguments it passed, passing or failing, so you can see which rules ran.
 
 ### Vendoring a snapshot of the registry rules
 
@@ -683,20 +683,27 @@ Three things make a snapshot fast:
 ### Silencing a finding
 
 `args:` on `checklist-security-sast` cannot reach semgrep (see
-[`docs/overrides.md`](overrides.md)), so the escape hatches are semgrep's
-own:
+[`docs/overrides.md`](overrides.md)), so:
 
 - A `nosemgrep: <rule-id>` comment on the line silences that rule there.
   Give the reason in the same comment.
-- A `.semgrepignore` at the repo root keeps paths out, in `.gitignore`
-  syntax. Vendored and generated code belongs there.
+- `exclude:` on the `checklist-security-sast` id in your own
+  `.pre-commit-config.yaml` keeps paths out. Vendored and generated code
+  belongs there.
+- A `.semgrepignore` does **not** work here. Semgrep applies it only to the
+  files it finds by itself, never to files named on its command line, and
+  pre-commit always names them (checked on semgrep 1.187.0). For the same
+  reason semgrep's built in ignore list (`tests/`, `vendor/` and so on) does
+  not apply either: every file pre-commit hands over is scanned.
 
 ### This repository's own rules
 
 [`.semgrep/shell.yaml`](../.semgrep/shell.yaml) holds a rule written here,
-under this repository's license: a download piped straight into a shell. It
-is what the dogfood hook and the fixture tests run, so the test suite needs
-no network for its findings.
+under this repository's license: a download fed straight into a shell,
+whether piped (also through `sudo` or `env`, or to a shell by path) or
+passed through process or command substitution. It is what the dogfood hook
+and the fixture tests run, so the test suite needs no network for its
+findings.
 
 ## Zizmor: offline by default
 
