@@ -269,6 +269,19 @@ repos:
         require_serial: true
         verbose: true
 
+      # The blind cross review (AGENTS.md, "Review before a pull request"):
+      # `make cross-review`. The manual stage only, as in the manifest, so no
+      # commit runs it.
+      - id: cross-review
+        name: Blind Cross Review
+        language: script
+        entry: ./scripts/cross-review.sh
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        verbose: true
+
   # CITATION.cff is the one file here that `checklist-yaml` above cannot
   # reach. It is YAML, but `identify` tags it only `text`, since the tag comes
   # from the extension and `.cff` is not one it knows. Widening that id's
