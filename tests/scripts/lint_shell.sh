@@ -4,9 +4,10 @@
   Phase 3: shellcheck plus behavioral assertions for scripts/*.sh.
 
   Covers run-checklist.sh, check-branch-name.sh (including the opt-in
-  --ticket-prefixes path), check-commit-msg.sh (including --ticket-prefixes and --no-ai-attribution)
-  and install.sh, against their documented exit codes, using real scratch
-  git repositories under /tmp rather than mocks.
+  --ticket-prefixes path), check-commit-msg.sh (including --ticket-prefixes and --no-ai-attribution),
+  install.sh and cross-review.sh (through tests/scripts/cross_review.sh),
+  against their documented exit codes, using real scratch git repositories
+  under /tmp rather than mocks.
 '
 
 set -o errexit
@@ -419,5 +420,18 @@ git init -q "${__target}"
 run_and_capture "${__old_checkout}/scripts/install.sh" --target "${__target}" --template minimal --community-files
 [[ "${EXIT}" -eq 3 ]] && pass "install.sh --community-files: a checkout with no templates/community/ exits 3" || fail "install.sh --community-files: a checkout with no templates/community/ should exit 3" "exit=${EXIT} ${OUT}"
 rm -rf "${__old_checkout}" "${__target}"
+
+# cross-review.sh has a harness of its own (stub reviewer CLIs, a scratch
+# repository with a bare origin, its own HOME and git configuration), so it
+# runs as its own process and counts here as one assertion; its own output
+# names every case.
+section "cross-review.sh"
+run_and_capture "${HERE}/cross_review.sh"
+if [[ "${EXIT}" -eq 0 ]]; then
+  echo "${OUT}"
+  pass "cross-review.sh: every case in tests/scripts/cross_review.sh passed"
+else
+  fail "cross-review.sh: tests/scripts/cross_review.sh failed" "${OUT}"
+fi
 
 summarize

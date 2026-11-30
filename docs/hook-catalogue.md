@@ -5,7 +5,7 @@
 Source data for every hook id exposed in
 [`.pre-commit-hooks.yaml`](../.pre-commit-hooks.yaml). Each id dispatches
 to a checklist file under [`checklists/`](../checklists/) (or, for the
-two git-message hooks, directly to a script under
+two git-message hooks and `cross-review`, directly to a script under
 [`scripts/`](../scripts/)). See that file for exact upstream `rev:`
 pins, which move independently of this table; see
 [`docs/versioning.md`](versioning.md).
@@ -44,6 +44,7 @@ build your own selection from scratch.
 | `checklist-dev-docker` | hadolint-docker | `types: [dockerfile]` | Docker (hadolint-docker runs in a container) |
 | `checklist-dev-make` | checkmake | `types: [makefile]`, baked into checkmake's own hook manifest: `Makefile`, `makefile`, `GNUmakefile`, `*.mk`, `*.make` | `checkmake.ini` at repo root, `scripts/install.sh` copies one in; see [Makefile linting](#makefile-linting) before adopting |
 | `checklist-dev-cpp` | clang-format (narrowed to C and C++), cppcheck (`--enable=warning,performance,portability`, every `.h` checked as C++ unless `.cppcheck-c-headers` exists) | `types_or: [c, c++]` | cppcheck on PATH, from your package manager; optional `.clang-format`, `.cppcheck-suppressions` and `.cppcheck-c-headers` at repo root; see [C and C++](#c-and-c) before adopting |
+| `cross-review` | `scripts/cross-review.sh`: a blind review of the branch by Codex or Claude (see [Cross review](#cross-review)) | not file-based: `stages: [manual]`, `pass_filenames: false`, `always_run: true`, all in the manifest | the `codex` or `claude` CLI, logged in; `.cross-review/` in `.gitignore` |
 
 ## JSON5
 
@@ -755,10 +756,137 @@ check and passes locally. In CI (`CI` set) a detached HEAD without
 `GITHUB_HEAD_REF` still exits 2, since there it means the checkout lost
 the branch. Outside a git repository it exits 2 as well.
 
+## Cross review
+
+`cross-review` runs [`scripts/cross-review.sh`](../scripts/cross-review.sh):
+a blind review of the current branch by the other vendor's coding agent,
+before the branch becomes a pull request. Codex reviews what Claude wrote
+(the default); `REVIEWER=claude` has Claude review what Codex wrote. It is
+not a check on file content and never runs from a git hook: its manifest
+entry carries `stages: [manual]`, `pass_filenames: false` and
+`always_run: true`, so it runs only when asked for by stage, and reviews
+the whole branch against its base whatever files are staged.
+
+### Using it
+
+Add the id under the entry for this library you already have, pinned by
+the same `rev:`. The manifest already sets `stages: [manual]`, so there is
+nothing else to set:
+
+```yaml
+repos:
+  - repo: https://github.com/ivan-pinatti-labs/pre-commit-checklists
+    rev: vX.Y.Z
+    hooks:
+      # ... your other ids ...
+      - id: cross-review
+```
+
+Then give it a `make` target, and keep its records out of git:
+
+```make
+# Blind review of this branch by the other vendor's agent
+# (REVIEWER=codex|claude). scripts/cross-review.sh in pre-commit-checklists
+# documents its settings and exit statuses.
+.PHONY: cross-review
+cross-review: ; pre-commit run cross-review --hook-stage manual --all-files
+```
+
+(The recipe after `;` on the target's own line is the same as one on a
+tab indented line below it.)
+
+```gitignore
+.cross-review/
+```
+
+`make cross-review REVIEWER=claude` passes the setting through: make
+exports a variable set on its command line, and pre-commit passes the
+environment through to the hook unchanged. Every setting the script reads
+(`REVIEWER`, `REVIEW_BASE`, `REVIEW_DIR`, `REVIEW_MAX_ROUNDS`,
+`REVIEW_FORCE`, `CODEX`, `CODEX_MODEL`, `CODEX_EFFORT`, `CLAUDE`,
+`CLAUDE_REVIEW_MODEL`, `CLAUDE_REVIEW_EFFORT`, `CLAUDE_MANAGED_MD` and
+`REVIEW_BROKER_SOCKET`) is listed, with its default, at the top of the
+script.
+
+`--all-files` is there for one reason. Without it (or `--files`),
+pre-commit sets unstaged changes aside before any hook runs and puts them
+back afterwards, so the script never sees them and cannot refuse a dirty
+tree. The review is still of the commits alone, but the "commit everything
+first" refusal only works with `--all-files`.
+
+It runs where the reviewer CLIs and their logins are: `codex` or `claude`
+on PATH, logged in. In a
+[devcontainer-airlock](https://github.com/ivan-pinatti-labs/devcontainer-airlock)
+workbench, which holds no other agent's login, `l2 --review -- make
+cross-review` runs it in L2 and hands the review to the airlock's review
+broker, which holds a Codex login of its own (`REVIEWER=codex` only, so
+far).
+
+### The flow
+
+1. Commit everything. The review covers the commits between `REVIEW_BASE`
+   (default `origin/main`, fetched first) and `HEAD`, nothing uncommitted,
+   and refuses to run on `main`, `master` or a detached HEAD.
+2. Run `make cross-review`. Each run is one round, saved as
+   `<branch>/round-<n>-<reviewer>.md` under `REVIEW_DIR`, and printed.
+   With `REVIEW_DIR` set, every run uses that folder. With it unset, the
+   folder is `.cross-review` in the main checkout, shared by every
+   worktree of it; through the review broker (`REVIEW_BROKER_SOCKET` set)
+   it is `.cross-review` in the checkout the run starts from instead,
+   since L2 mounts only that one. So from a linked worktree with
+   `REVIEW_DIR` unset, broker rounds are kept apart from host rounds and
+   count against their own `REVIEW_MAX_ROUNDS`; from the main checkout
+   both share one folder.
+3. Answer every finding. Fix it and commit, or decline it with the reason
+   in `<branch>/declined.md` in that folder. Later rounds are shown that
+   file, reasons included, so an answered finding is not raised forever.
+4. Run it again, until a round ends `VERDICT: CLEAN`. After
+   `REVIEW_MAX_ROUNDS` rounds (default 3), clean or not, it stops, and
+   whatever is still open goes to a person.
+
+No agent instructions or memory are loaded into the reviewer, and round 1
+gets none of the author's reasoning. The exceptions are set outside the
+repository: for Codex a global `AGENTS.md` or a `model_instructions_file`
+in the user's own config, for Claude a managed (organization policy)
+`CLAUDE.md`; the script warns about the global `AGENTS.md` and the managed
+`CLAUDE.md`. A repository holding a `.codex` folder or a tracked
+`.codex/config.toml` is refused for a Codex review, since that file could
+steer the reviewer. Codex's sandbox stops writes and the network but not
+reads: its shell can read any file the user running it can, so where that
+matters, run it as a user or in a container holding nothing private.
+
+### What pre-commit hides
+
+pre-commit reports a hook as `Passed` (exit 0) or `Failed` (anything
+else). The script has more to say than that:
+
+| Status | Meaning |
+| --- | --- |
+| 0 | `VERDICT: CLEAN` |
+| 1 | a precondition failed: branch, tree, base, CLI, settings |
+| 3 | `VERDICT: FINDINGS` |
+| 4 | the answer has no verdict line |
+| 5 | the round limit is reached |
+| 6 | the reviewer exited 0 but wrote no answer |
+| 7 | the reviewer failed |
+
+Through the hook, findings and a broken setup both read `Failed`, so the
+last line the script prints (`round 2 has findings, saved to ...`, or the
+reason it stopped) and the saved round are what tell them apart. pre-commit
+also holds a hook's output until the hook exits, so a long review prints
+nothing until it is done. Run `scripts/cross-review.sh` from a clone of
+this library to see the statuses themselves, and its output as it comes.
+
+pre-commit runs every hook from the top of the repository, whatever
+directory it was called from, so a relative `REVIEW_DIR` is taken from
+there.
+
 ## `stages:` depends on why you installed more than the pre-commit stage
 
 `checklist-git-commit-msg` is the one id here that isn't meant to run at
-the `pre-commit` git stage: it needs `stages: [commit-msg]`. Beyond
+the `pre-commit` git stage: it needs `stages: [commit-msg]`.
+(`cross-review` runs at no git stage at all: its manifest pins it to
+`stages: [manual]`, so leave `stages:` off it.) Beyond
 that one id, what `stages:` the rest of your hooks need depends on
 *why* `default_install_hook_types` includes something beyond
 `pre-commit`, and the two common reasons want opposite answers.

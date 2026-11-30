@@ -134,6 +134,7 @@ before writing your own.
 | `checklist-dev-docker` | hadolint-docker | `types: [dockerfile]` | Docker (hadolint-docker runs in a container) |
 | `checklist-dev-make` | checkmake | `types: [makefile]`, baked into checkmake's own hook manifest: `Makefile`, `makefile`, `GNUmakefile`, `*.mk`, `*.make` | `checkmake.ini` at repo root, `scripts/install.sh` copies one in; see [`docs/hook-catalogue.md`](docs/hook-catalogue.md#makefile-linting) before adopting |
 | `checklist-dev-cpp` | clang-format (narrowed to C and C++), cppcheck (`--enable=warning,performance,portability`, every `.h` checked as C++ unless `.cppcheck-c-headers` exists) | `types_or: [c, c++]` | cppcheck on PATH, from your package manager; optional `.clang-format`, `.cppcheck-suppressions` and `.cppcheck-c-headers` at repo root; see [`docs/hook-catalogue.md`](docs/hook-catalogue.md#c-and-c) before adopting |
+| `cross-review` | `scripts/cross-review.sh`: a blind review of the branch by Codex or Claude before it becomes a pull request, run with `pre-commit run cross-review --hook-stage manual --all-files` (see [`docs/hook-catalogue.md`](docs/hook-catalogue.md#cross-review)) | not file-based: `stages: [manual]`, `pass_filenames: false`, `always_run: true`, all in the manifest | the `codex` or `claude` CLI, logged in; `.cross-review/` in `.gitignore` |
 
 See [`docs/hook-catalogue.md`](docs/hook-catalogue.md) for the exact upstream
 `rev:` pins and the two defects an earlier selector mistake produced, so they
