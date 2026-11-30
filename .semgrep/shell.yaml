@@ -1,0 +1,49 @@
+---
+# This repository's own Semgrep rules, written here and under its license
+# (LICENSE.md). checklist-security-sast reads every rule file in .semgrep/,
+# so these are what the dogfood hook and the fixture tests run. Semgrep's
+# registry rules are not copied here: their license does not allow
+# redistribution (see docs/hook-catalogue.md, "Static analysis (Semgrep)").
+rules:
+  - id: download-piped-to-shell
+    languages: [bash]
+    severity: ERROR
+    message: >-
+      A download piped straight into a shell runs whatever the server sends,
+      unverified. Download to a file, check its checksum or signature, then
+      run it.
+    # Two kinds of form. The first is parsed: a download piped into a shell,
+    # directly or through sudo or env. $SH is the shell, bare or by path
+    # (bash, sh, dash, ksh, zsh, /bin/sh, /usr/bin/bash).
+    #
+    # The second is a regex, because what makes it dangerous is position:
+    # the download run through `bash -c "$(curl ...)"` or `bash <(curl ...)`.
+    # Only options, short or long, may come between the shell (bare, by
+    # path, or after any mix of sudo, env and NAME=value) and the -c flag
+    # (any flag containing c, so -euc counts) or the process substitution,
+    # since in `bash run.sh -c "$(curl ...)"` or `bash run.sh <(curl ...)`
+    # the download is only an argument to run.sh. A Semgrep pattern cannot
+    # say "nothing but options here". The command has to start a line or
+    # follow ; & | ( then do or else, and a match on a comment line is
+    # dropped. Being a regex, it also matches inside a quoted string, which
+    # a nosemgrep comment answers where that is intended. The options that
+    # take an argument are listed (sudo -u USER, env -u NAME, bash --rcfile
+    # FILE, -o OPTION and the like), so their argument is not read as a
+    # script. This covers the common forms; it is not a shell parser, and a
+    # form it misses is a gap to add here.
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: curl ... | $SH ...
+              - pattern: wget ... | $SH ...
+              - pattern: curl ... | sudo ... $SH ...
+              - pattern: wget ... | sudo ... $SH ...
+              - pattern: curl ... | env ... $SH ...
+              - pattern: wget ... | env ... $SH ...
+          - metavariable-regex:
+              metavariable: $SH
+              regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
+      - patterns:
+          # yamllint disable-line rule:line-length
+          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+(-[ugpCDhRrTt]\s+\S+|-\S+))*\s+|env(\s+(-[uCS]\s+\S+|-\S+))*\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+(--(rcfile|init-file)\s+\S+|[-+][oO]\s+\S+|--?[A-Za-z][A-Za-z-]*))*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
+          - pattern-not-regex: (?m)^\s*#.*$

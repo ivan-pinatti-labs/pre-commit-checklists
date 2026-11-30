@@ -281,7 +281,12 @@ hook fires because local work happens on `main`.
   provided by this repository's L2 image and installed from apt in CI
   (for `checklist-dev-cpp`, a
   `language: system` hook; its clang-format comes from PyPI through
-  pre-commit).
+  pre-commit), and Python 3.10+ and pip (for semgrep in
+  `checklist-security-sast`, installed from `semgrep/pre-commit`; its
+  fixtures use this repository's own rules in `.semgrep/`, so their
+  findings need no network. The rule-source test's `p/default` case does
+  fetch that pack from semgrep.dev, which is one reason `hooks` runs with
+  the network).
 - `links`: `pre-commit`, Node/npm (markdownlint-cli2 and
   markdown-link-check), and Python 3 for the throwaway local HTTP server
   that serves the phase's 404 fixture. No outbound network access: the

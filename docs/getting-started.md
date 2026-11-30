@@ -28,6 +28,10 @@ you undoing one or the other.
 - [`detect-secrets`](https://github.com/Yelp/detect-secrets), if you use
   `checklist-security-credentials` (recommended, and in every template
   here).
+- Python 3.10 or later, if you use `checklist-security-sast` (pre-commit
+  installs semgrep into its own environment), and network access on every
+  run unless your repository keeps its rules in `.semgrep/`. See
+  [Static analysis (Semgrep)](hook-catalogue.md#static-analysis-semgrep).
 - `git`, obviously, and for the per-language checklists, whatever
   toolchain that language needs (Node for JavaScript/TypeScript,
   Terraform for the Terraform checklist, cppcheck for the C and C++

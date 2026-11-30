@@ -68,6 +68,10 @@ repos:
       # -- Security -------------------------------------------------------
       - id: checklist-security-credentials
         stages: [pre-commit]
+      # Semgrep. Reads its rules from .semgrep/ or fetches p/default; see
+      # docs/hook-catalogue.md, "Static analysis (Semgrep)".
+      - id: checklist-security-sast
+        stages: [pre-commit]
 
       # -- Git and GitHub -----------------------------------------------
       - id: checklist-git-valid-branches
