@@ -18,15 +18,15 @@ rules:
     #
     # The second is a regex, because what makes it dangerous is position:
     # the download run through `bash -c "$(curl ...)"` or `bash <(curl ...)`.
-    # Only options, short or long, may come between the shell (bare, by path
-    # or after sudo) and the -c flag (any flag containing c, so -euc counts)
-    # or the process substitution, since in `bash run.sh -c "$(curl ...)"`
-    # or `bash run.sh <(curl ...)` the download is only an argument to
-    # run.sh. A Semgrep pattern cannot say "nothing but options here". The
-    # command has to start a line or follow ; & | ( then do or else, and a
-    # match on a comment line is dropped. Being a regex, it also matches
-    # inside a quoted string, which a nosemgrep comment answers where that
-    # is intended.
+    # Only options, short or long, may come between the shell (bare, by
+    # path, or after any mix of sudo, env and NAME=value) and the -c flag
+    # (any flag containing c, so -euc counts) or the process substitution,
+    # since in `bash run.sh -c "$(curl ...)"` or `bash run.sh <(curl ...)`
+    # the download is only an argument to run.sh. A Semgrep pattern cannot
+    # say "nothing but options here". The command has to start a line or
+    # follow ; & | ( then do or else, and a match on a comment line is
+    # dropped. Being a regex, it also matches inside a quoted string, which
+    # a nosemgrep comment answers where that is intended.
     pattern-either:
       - patterns:
           - pattern-either:
@@ -41,5 +41,5 @@ rules:
               regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
       - patterns:
           # yamllint disable-line rule:line-length
-          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+-\S+)*\s+)?(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+--?[A-Za-z][A-Za-z-]*)*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
+          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*((sudo|env)(\s+-\S+)*\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+--?[A-Za-z][A-Za-z-]*)*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
           - pattern-not-regex: (?m)^\s*#.*$
