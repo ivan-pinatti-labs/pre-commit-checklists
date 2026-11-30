@@ -25,7 +25,8 @@
 # stage instead of pre-commit, so `default_install_hook_types` tells
 # `pre-commit install` to wire both stages up. Every other hook is
 # explicitly pinned to `stages: [pre-commit]` so it does not also
-# re-run, redundantly, during that commit-msg invocation.
+# re-run, redundantly, during that commit-msg invocation, except
+# cross-review, which its own manifest pins to the manual stage.
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/ivan-pinatti-labs/pre-commit-checklists
@@ -120,3 +121,13 @@ repos:
       - id: checklist-dev-cpp
         types_or: [c, c++]
         stages: [pre-commit]
+
+      # -- Review before a pull request -----------------------------------
+      # A blind review of the branch by the other vendor's coding agent,
+      # run only when asked for, never from a git hook: its manifest pins it
+      # to stages: [manual]. Run it with
+      #   pre-commit run cross-review --hook-stage manual --all-files
+      # (a `make cross-review` target), where the codex or claude CLI is
+      # logged in, and add .cross-review/ to .gitignore. See
+      # docs/hook-catalogue.md ("Cross review").
+      - id: cross-review

@@ -7,7 +7,8 @@
 # pre-commit, git and detect-secrets, which is what proves they work. This
 # file proves every line of them runs: `make coverage` runs it under kcov
 # and fails below 100%. So the commands the scripts call out to (git,
-# pre-commit, detect-secrets, curl, wget) are stubs in a scratch directory,
+# pre-commit, detect-secrets, curl, wget, and the reviewer CLIs codex,
+# claude and airlock-review) are stubs in a scratch directory,
 # and every script runs with a PATH holding those stubs plus a short list of
 # coreutils and nothing else. Nothing here touches the network, the real git
 # configuration or a real repository, which is also why it can run in the
@@ -49,7 +50,7 @@ TOTAL=0
 # fetcher adds the stub directory for it.
 TOOLS="${SCRATCH}/tools"
 mkdir -p "${TOOLS}"
-for tool in bash cat dirname basename realpath mktemp mkdir rm cp grep tail head sed awk tr chmod; do
+for tool in bash cat dirname basename realpath mktemp mkdir rmdir rm cp mv grep tail head sed awk tr chmod find wc; do
   ln -s "$(command -v "${tool}")" "${TOOLS}/${tool}"
 done
 
@@ -631,6 +632,210 @@ check "wget: a refused required file exits 7" 7 err "failed to fetch"
 new_target
 STUB_DOWN=1 run "${STUBS}:${WGET_DIR}" "${REMOTE}" --target "${TARGET}" --ref v1.0.0
 check "wget: no network exits 7" 7 err "failed to fetch"
+
+# --- cross-review.sh --------------------------------------------------------
+
+echo "=== cross-review.sh ==="
+
+# cross-review.sh asks git many more questions than the other scripts, so it
+# gets a directory of its own: a git that answers them from CR_* variables,
+# and the three reviewer clients. Nothing else is on its PATH but the tools.
+#   CR_TOP       `rev-parse --show-toplevel`; empty, not a repository
+#   CR_MAIN      the first `worktree list` entry (default CR_TOP)
+#   CR_BRANCH    `rev-parse --abbrev-ref HEAD` (default feat/topic)
+#   CR_FETCH=fail, CR_BASE=none, CR_DIRTY=1, CR_STATUS_FAILS=1,
+#   CR_DIFF=none, CR_CODEX_CONFIG=1
+#                a failed fetch, a missing base, a dirty tree, a failing
+#                status, no change, and a tracked .codex/config.toml
+# The reviewer stubs save their standard input to CR_STDIN and answer with
+# CR_ANSWER, or exit CR_EXIT; codex answers `mcp list --json` with CR_MCP
+# and exits CR_MCP_EXIT there.
+CR_DIR="${SCRATCH}/cross-review"
+CR_NO_CLIENT="${SCRATCH}/cross-review-no-client"
+mkdir -p "${CR_DIR}" "${CR_NO_CLIENT}"
+cat >"${CR_DIR}/git" <<'STUB'
+#!/usr/bin/env bash
+echo "git $*" >>"${STUB_LOG}"
+case "${1}" in
+rev-parse)
+  case "${2}" in
+  --show-toplevel) [[ -n "${CR_TOP:-}" ]] || exit 128; echo "${CR_TOP}" ;;
+  --abbrev-ref) echo "${CR_BRANCH:-feat/topic}" ;;
+  --verify) [[ "${CR_BASE:-}" != none ]] || exit 1; echo 0123abc ;;
+  esac
+  ;;
+worktree) printf 'worktree %s\nHEAD 0123abc\n' "${CR_MAIN:-${CR_TOP}}" ;;
+remote) echo origin ;;
+fetch) [[ "${CR_FETCH:-}" != fail ]] ;;
+status)
+    [[ "${CR_STATUS_FAILS:-0}" != 1 ]] || exit 128
+    [[ "${CR_DIRTY:-0}" != 1 ]] || echo " M file.txt"
+    ;;
+diff)
+  for a in "$@"; do
+    if [[ "${a}" = --quiet ]]; then
+      [[ "${CR_DIFF:-}" != none ]] || exit 0
+      exit 1
+    fi
+  done
+  printf '%s\n' "+++ b/file.txt" "+two"
+  ;;
+ls-files) [[ "${CR_CODEX_CONFIG:-0}" != 1 ]] || echo ".codex/config.toml" ;;
+esac
+STUB
+cat >"${CR_DIR}/codex" <<'STUB'
+#!/usr/bin/env bash
+echo "codex $*" >>"${STUB_LOG}"
+[[ "${1}" != --version ]] || exit 0
+if [[ "${1}" = mcp ]]; then
+  printf '%s' "${CR_MCP:-[]}"
+  exit "${CR_MCP_EXIT:-0}"
+fi
+cat >"${CR_STDIN}"
+[[ -z "${CR_EXIT:-}" ]] || exit "${CR_EXIT}"
+out="" prev=""
+for a in "$@"; do
+  [[ "${prev}" != --output-last-message ]] || out="${a}"
+  prev="${a}"
+done
+printf '%s' "${CR_ANSWER:-}" >"${out}"
+STUB
+for client in claude airlock-review; do
+  cat >"${CR_DIR}/${client}" <<STUB
+#!/usr/bin/env bash
+echo "${client} \$*" >>"\${STUB_LOG}"
+[[ "\${1}" != --version ]] || exit 0
+cat >"\${CR_STDIN}"
+[[ -z "\${CR_EXIT:-}" ]] || exit "\${CR_EXIT}"
+printf '%s' "\${CR_ANSWER:-}"
+STUB
+done
+chmod +x "${CR_DIR}/git" "${CR_DIR}/codex" "${CR_DIR}/claude" "${CR_DIR}/airlock-review"
+for stub in git codex claude; do
+  ln -s "${CR_DIR}/${stub}" "${CR_NO_CLIENT}/${stub}"
+done
+export CR_STDIN="${SCRATCH}/cr-stdin"
+export CR_TOP="${SCRATCH}/cr-top"
+CR_ROUNDS="${CR_TOP}/.cross-review/feat/topic"
+mkdir -p "${CR_TOP}"
+# A HOME of its own, for the global Codex AGENTS.md case, and none of the
+# caller's settings.
+export HOME="${SCRATCH}/cr-home"
+mkdir -p "${HOME}"
+unset REVIEWER REVIEW_BASE REVIEW_DIR REVIEW_MAX_ROUNDS REVIEW_FORCE CODEX CODEX_MODEL CODEX_EFFORT \
+  CODEX_HOME CLAUDE CLAUDE_REVIEW_MODEL CLAUDE_REVIEW_EFFORT CLAUDE_MANAGED_MD REVIEW_BROKER_SOCKET
+
+REVIEWER=gemini run "${CR_DIR}" cross-review.sh
+check "only codex or claude" 1 err "REVIEWER must be codex or claude, not 'gemini'"
+
+REVIEWER=claude REVIEW_BROKER_SOCKET=/nowhere run "${CR_DIR}" cross-review.sh
+check "the broker serves only codex" 1 err "the review broker serves only REVIEWER=codex"
+
+REVIEW_MAX_ROUNDS=x run "${CR_DIR}" cross-review.sh
+check "a positive round limit" 1 err "REVIEW_MAX_ROUNDS must be a positive integer, not 'x'"
+
+CR_TOP="" run "${CR_DIR}" cross-review.sh
+check "outside a repository" 1 err "not inside a git repository"
+
+CR_BRANCH=HEAD run "${CR_DIR}" cross-review.sh
+check "a detached HEAD" 1 err "detached HEAD: check out the branch to review"
+
+CR_BRANCH=main run "${CR_DIR}" cross-review.sh
+check "main" 1 err "on main: review runs on a topic branch"
+
+REVIEW_BROKER_SOCKET=/nowhere run "${CR_NO_CLIENT}" cross-review.sh
+check "a broker with no client" 1 err "there is no airlock-review here"
+
+REVIEW_BROKER_SOCKET="${SCRATCH}/absent.sock" run "${CR_DIR}" cross-review.sh
+check "a broker with no socket" 1 err "no review broker at ${SCRATCH}/absent.sock"
+
+CODEX=no-such-codex run "${CR_DIR}" cross-review.sh
+check "a reviewer CLI that does not run" 1 err "the codex command failed '--version'; set CODEX"
+
+CR_MCP_EXIT=1 run "${CR_DIR}" cross-review.sh
+check "a failing MCP listing" 1 err "the codex command failed 'mcp list --json'"
+
+CR_MCP='[{"name": "a", "transport": {}}]' run "${CR_DIR}" cross-review.sh
+check "an MCP listing it cannot read" 1 err "could not read the MCP server names"
+
+CR_MCP=$'[\n  {\n    "name": "a.b",\n    "transport": {}\n  }\n]' run "${CR_DIR}" cross-review.sh
+check "an MCP server it cannot switch off" 1 err "MCP server 'a.b' cannot be switched off"
+
+CR_BASE=none CR_FETCH=fail run "${CR_DIR}" cross-review.sh
+check "a base that cannot be fetched, and is not there" 1 \
+  err "could not fetch origin/main, using the local copy" err "base 'origin/main' not found" \
+  log "git fetch --quiet origin main"
+
+CR_DIRTY=1 run "${CR_DIR}" cross-review.sh
+check "uncommitted changes" 1 err "uncommitted changes: commit (or set aside) everything first"
+
+CR_STATUS_FAILS=1 run "${CR_DIR}" cross-review.sh
+check "a failing status is not a clean tree" 1 \
+  err "git status failed, so the tree cannot be checked for uncommitted changes"
+
+CR_DIFF=none run "${CR_DIR}" cross-review.sh
+check "no changes" 1 err "no changes between origin/main and feat/topic"
+
+CR_CODEX_CONFIG=1 run "${CR_DIR}" cross-review.sh
+check "a tracked Codex config" 1 err "this checkout has a .codex folder or config"
+expect "the lock is released after a refusal" test ! -e "${CR_ROUNDS}/.lock"
+
+mkdir -p "${HOME}/.codex"
+touch "${HOME}/.codex/AGENTS.md"
+CR_MCP=$'[\n  {\n    "name": "probe",\n    "transport": {}\n  }\n]' CODEX_MODEL=m1 \
+  CR_ANSWER=$'All good.\n**VERDICT: CLEAN**' run "${CR_DIR}" cross-review.sh
+check "codex, round 1 clean" 0 \
+  out "All good." err "round 1 of 3, codex reviewing feat/topic against origin/main" \
+  err "AGENTS.md exists and may still reach the reviewer" \
+  err "round 1 clean, saved to ${CR_ROUNDS}/round-1-codex.md" \
+  log "-c mcp_servers.probe.enabled=false" log 'model="m1"' log "--disable in_app_browser"
+rm -rf "${HOME}/.codex"
+
+mkdir "${CR_ROUNDS}/.lock"
+run "${CR_DIR}" cross-review.sh
+check "one run at a time" 1 err "another cross-review is running on feat/topic"
+rmdir "${CR_ROUNDS}/.lock"
+
+echo "- file.txt:2, declined: intended." >"${CR_ROUNDS}/declined.md"
+CR_ANSWER=$'1. wrong\nVERDICT: FINDINGS' run "${CR_DIR}" cross-review.sh
+check "codex, round 2 findings, with what was declined" 3 err "round 2 has findings" err "declined.md), commit, rerun."
+expect "the declined findings reach the reviewer" grep -q "declined: intended." "${CR_STDIN}"
+
+CR_ANSWER="no verdict" run "${CR_DIR}" cross-review.sh
+check "no verdict line" 4 err "no verdict line in round 3"
+
+run "${CR_DIR}" cross-review.sh
+check "the round limit" 5 err "3 rounds done on feat/topic (REVIEW_MAX_ROUNDS=3)." err "rerun with REVIEW_FORCE=1."
+
+REVIEW_FORCE=1 CR_EXIT=2 run "${CR_DIR}" cross-review.sh
+check "past the limit, a failing reviewer" 7 err "past the limit of 3 (REVIEW_FORCE=1)" err "codex failed with status 2"
+
+REVIEW_FORCE=1 run "${CR_DIR}" cross-review.sh
+check "an empty answer" 6 err "codex exited 0 but wrote no answer"
+
+touch "${SCRATCH}/managed.md"
+REVIEWER=claude CLAUDE_MANAGED_MD="${SCRATCH}/managed.md" REVIEW_DIR=rel CR_ANSWER="VERDICT: CLEAN" \
+  RUN_IN="${SCRATCH}" run "${CR_DIR}" cross-review.sh
+check "claude, with a managed CLAUDE.md and a relative REVIEW_DIR" 0 \
+  err "${SCRATCH}/managed.md is a managed CLAUDE.md" err "saved to ${SCRATCH}/rel/feat/topic/round-1-claude.md" \
+  log "claude -p --restricted --strict-mcp-config --tools Read,Grep,Glob --model opus --effort medium"
+
+REVIEWER=claude REVIEW_DIR="${SCRATCH}/claude-default" CR_ANSWER="VERDICT: CLEAN" run "${CR_DIR}" cross-review.sh
+check "claude, checking the default managed CLAUDE.md paths" 0 err "round 1 clean"
+
+rm -rf "${CR_TOP}/.cross-review"
+# A socket for the broker cases; the script only checks that it is one.
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "${SCRATCH}/review.sock"
+CR_MAIN="${SCRATCH}/elsewhere" REVIEW_BROKER_SOCKET="${SCRATCH}/review.sock" CODEX_MODEL=m2 CR_ANSWER="VERDICT: CLEAN" \
+  run "${CR_DIR}" cross-review.sh
+check "through the broker, the record stays in this checkout" 0 \
+  err "saved to ${CR_TOP}/.cross-review/feat/topic/round-1-codex.md" \
+  log "airlock-review --reviewer codex --effort medium --model m2"
+
+mkdir "${CR_TOP}/.codex"
+run "${CR_DIR}" cross-review.sh
+check "a .codex folder in the checkout" 1 err "this checkout has a .codex folder or config"
+rmdir "${CR_TOP}/.codex"
 
 echo ""
 echo "${TOTAL} cases, $((TOTAL - FAILURES)) passed, ${FAILURES} failed."

@@ -211,3 +211,13 @@
     - checklist-dev-cpp
   require_serial: true
   verbose: true
+
+- id: cross-review
+  name: Blind Cross Review
+  language: script
+  entry: ./scripts/cross-review.sh
+  stages: [manual]
+  pass_filenames: false
+  always_run: true
+  require_serial: true
+  verbose: true

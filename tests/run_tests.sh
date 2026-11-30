@@ -22,7 +22,8 @@
                 plus the dogfood-wiring selection guard for defects 2/3
     shell:      shellcheck plus behavioral tests of scripts/*.sh
     units:      every line of scripts/*.sh, against stubs of the commands
-                they call (git, pre-commit, detect-secrets, curl, wget);
+                they call (git, pre-commit, detect-secrets, curl, wget,
+                codex, claude, airlock-review);
                 make coverage runs this one under kcov
     links:      how checklist-markdown handles a .markdown-link-check.json
                 (absent / matching / non-matching), in a scratch repo
