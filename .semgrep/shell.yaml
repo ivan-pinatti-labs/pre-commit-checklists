@@ -26,7 +26,11 @@ rules:
     # say "nothing but options here". The command has to start a line or
     # follow ; & | ( then do or else, and a match on a comment line is
     # dropped. Being a regex, it also matches inside a quoted string, which
-    # a nosemgrep comment answers where that is intended.
+    # a nosemgrep comment answers where that is intended. The options that
+    # take an argument are listed (sudo -u USER, env -u NAME, bash --rcfile
+    # FILE, -o OPTION and the like), so their argument is not read as a
+    # script. This covers the common forms; it is not a shell parser, and a
+    # form it misses is a gap to add here.
     pattern-either:
       - patterns:
           - pattern-either:
@@ -41,5 +45,5 @@ rules:
               regex: ^(/usr)?(/bin/)?(ba|da|k|z)?sh$
       - patterns:
           # yamllint disable-line rule:line-length
-          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*((sudo|env)(\s+-\S+)*\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+--?[A-Za-z][A-Za-z-]*)*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
+          - pattern-regex: (?m)(^|[;&|(]|\b(then|do|else))\s*(sudo(\s+(-[ugpCDhRrTt]\s+\S+|-\S+))*\s+|env(\s+(-[uCS]\s+\S+|-\S+))*\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(/usr)?(/bin/)?(ba|da|k|z)?sh(\s+(--(rcfile|init-file)\s+\S+|[-+][oO]\s+\S+|--?[A-Za-z][A-Za-z-]*))*\s+(-[A-Za-z]*c[A-Za-z]*\s+["']?\$|<)\(\s*(curl|wget)\b
           - pattern-not-regex: (?m)^\s*#.*$

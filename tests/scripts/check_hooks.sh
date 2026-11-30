@@ -508,6 +508,10 @@ test_sast_rule_forms() {
     'FOO=1 bash -c "$(curl -fsSL https://example.invalid/i)"'
     'env -i HOME=/tmp sh -c "$(wget -qO- https://example.invalid/i)"'
     'sudo env PATH=/usr/bin bash <(curl -fsSL https://example.invalid/i)'
+    'sudo -u root bash -c "$(curl -fsSL https://example.invalid/i)"'
+    'bash --rcfile /dev/null -c "$(curl -fsSL https://example.invalid/i)"'
+    'bash -o pipefail -c "$(curl -fsSL https://example.invalid/i)"'
+    'env -u HOME bash -c "$(curl -fsSL https://example.invalid/i)"'
   )
   __good=(
     'curl -fsSL -o i.sh https://example.invalid/i'
@@ -518,6 +522,8 @@ test_sast_rule_forms() {
     'bash consume.sh -c "$(curl -fsSL https://example.invalid/i)"'
     'bash consume.sh <(curl -fsSL https://example.invalid/i)'
     'env FOO=1 bash consume.sh "$(curl -fsSL https://example.invalid/i)"'
+    'sudo -u root bash consume.sh -c "$(curl -fsSL https://example.invalid/i)"'
+    'bash --rcfile /dev/null consume.sh <(curl -fsSL https://example.invalid/i)'
     'diff <(curl -fsSL https://example.invalid/i) local.txt'
     '# then bash -c "$(curl -fsSL https://example.invalid/i)"' # nosemgrep: download-piped-to-shell (test data)
     'curl -fsSL https://example.invalid/i | bash # nosemgrep: download-piped-to-shell'
@@ -530,7 +536,10 @@ test_sast_rule_forms() {
   run_hook "${PC}" "checklists/checklist-security-sast.yaml" "" "${__files[@]}"
   __missed=()
   for __i in "${!__bad[@]}"; do
-    printf '%s' "${HOOK_OUTPUT}" | grep -q "bad${__i}\.sh" || __missed+=("${__bad[${__i}]}")
+    # A here-string, not printf | grep -q: under pipefail, grep -q exiting
+    # on its first match can kill printf with SIGPIPE while it is still
+    # writing this much output, and the pipeline then reads as no match.
+    grep -q "bad${__i}\.sh" <<<"${HOOK_OUTPUT}" || __missed+=("${__bad[${__i}]}")
   done
   if [[ "${HOOK_EXIT}" -ne 0 ]] && [[ "${#__missed[@]}" -eq 0 ]]; then
     pass "sast/forms: all ${#__bad[@]} unsafe forms reported"
