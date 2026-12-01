@@ -921,7 +921,8 @@ far).
 3. Answer every finding. Fix it and commit, or decline it with the reason
    in `<branch>/declined.md` in that folder. Later rounds are shown that
    file, reasons included, so an answered finding is not raised forever.
-4. Run it again, until a round ends `VERDICT: CLEAN`. After
+4. Run it again with the same `REVIEWER`, until a round ends
+   `VERDICT: CLEAN`. After
    `REVIEW_MAX_ROUNDS` rounds (default 3), clean or not, it stops, and
    whatever is still open goes to a person.
 
