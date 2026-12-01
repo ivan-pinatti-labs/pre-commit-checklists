@@ -279,6 +279,16 @@ coverage:
 WORKBENCH_HOME ?= $(abspath $(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null))../devcontainer-airlock)
 -include $(WORKBENCH_HOME)/host/workbench.mk
 
+# The cross-review hook, which the manual stage alone runs: a blind review
+# of the branch by the other vendor's agent (AGENTS.md, "Review before a
+# pull request"). It runs where the reviewer CLIs and their logins are, or in
+# L2 through the airlock's review broker (`l2 --review -- make
+# cross-review`). --all-files keeps pre-commit from setting unstaged changes
+# aside, so the hook can refuse a dirty tree.
+.PHONY: cross-review
+cross-review:
+	pre-commit run cross-review --hook-stage manual --all-files
+
 .PHONY: workbench-help
 ifeq ($(wildcard $(WORKBENCH_HOME)/host/workbench.mk),)
 workbench-help:
