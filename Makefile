@@ -206,7 +206,7 @@ PODMAN ?= $(if $(CONTAINER_HOST),podman-remote,podman)
 # renovate: datasource=docker depName=docker.io/library/python
 PYTHON_IMAGE ?= docker.io/library/python:3.14-slim@sha256:9aaa474097d094040649f2162a627c0049b408f52138d980916788d80f04802f
 # renovate: datasource=docker depName=docker.io/kcov/kcov
-KCOV_IMAGE ?= docker.io/kcov/kcov:latest@sha256:e7db79e0d341b6ff2a79344bf88c81d8da4c9c5d8ccc3c5b79d8529d6bab124b
+KCOV_IMAGE ?= docker.io/kcov/kcov:latest@sha256:6557f129de7e1f297c9af4a8651b439be0ca327b4b4efb8431ac00404a86ba87
 # The shell scripts measured, found rather than listed: every file git would
 # commit (tracked, plus new ones not ignored) that ends in .sh or .bash, or
 # whose first line is a shebang running sh, bash or dash (any interpreter
