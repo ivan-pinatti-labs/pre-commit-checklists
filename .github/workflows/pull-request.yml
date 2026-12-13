@@ -161,7 +161,7 @@ jobs:
         # the fly, and none of their install scripts need to run for the
         # validator to read a config file.
         run: >-
-          npx --yes --ignore-scripts --package renovate@44.69.12
+          npx --yes --ignore-scripts --package renovate@45.16.2
           renovate-config-validator --strict
 
   pre-commit:
