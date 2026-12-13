@@ -66,7 +66,7 @@
   // place Renovate surfaces detection errors and rate limited updates, which
   // matters most for the custom managers below, since those depend on hand
   // written patterns that match nothing if a file is renamed.
-  dependencyDashboard: true,
+  dependencyDashboard: { enabled: true },
 
   timezone: "America/Toronto",
 
