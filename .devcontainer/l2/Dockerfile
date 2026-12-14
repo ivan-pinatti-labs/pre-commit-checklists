@@ -4,7 +4,7 @@
 # image.
 #
 # Build context is the repository root, for the vendored OpenTofu key.
-ARG L2_IMAGE=ghcr.io/ivan-pinatti-labs/airlock-l2@sha256:824d29943266dec248b0aefd697f2daeb1a5adc763e2207f2bb5c9eb61170804
+ARG L2_IMAGE=ghcr.io/ivan-pinatti-labs/airlock-l2@sha256:2c56d1befbad98df8f191612c9b9d0957da17eede7c939a8dbb6a7993461888d
 # hadolint ignore=DL3006
 FROM ${L2_IMAGE}
 USER 0:0
