@@ -46,7 +46,7 @@
 # always calls it.
 repos:
   - repo: https://github.com/semgrep/pre-commit
-    rev: v1.189.0
+    rev: v1.190.0
     hooks:
       - id: semgrep
         args: []
